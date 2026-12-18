@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$MemoryDir,
     [string]$Session,
     [ValidateSet('all', 'global', 'work', 'home')]
@@ -135,37 +135,25 @@ function Resolve-MemoryFile {
         $Files = @($Files | Where-Object { $_.MemoryScope -eq $queryScope })
     }
 
-    if (Test-Path -LiteralPath $queryText) {
-        return Get-Item -LiteralPath $queryText
+    if ([IO.Path]::IsPathRooted($queryText)) {
+        $target = $Files | Where-Object { $_.FullName -eq $queryText } | Select-Object -First 1
+        if (!$target) { throw 'File outside selected memory scope.' }
+        return $target
     }
-
-    $relativeCandidates = @()
-    if ($queryScope -and $queryScope -ne 'global') {
-        $relativeCandidates += Join-Path (Join-Path $MemoryRoot $queryScope) $queryText
-    } else {
-        $relativeCandidates += Join-Path $MemoryRoot $queryText
-        foreach ($childScope in @('work', 'home')) {
-            $relativeCandidates += Join-Path (Join-Path $MemoryRoot $childScope) $queryText
-        }
-    }
-    foreach ($candidate in $relativeCandidates) {
-        if (Test-Path -LiteralPath $candidate) {
-            return Get-Item -LiteralPath $candidate
-        }
-    }
+    if ($queryText -match '[/\\]') { throw 'Use a filename, scoped filename or full path.' }
 
     $exact = $Files | Where-Object { $_.Name -eq $queryText -or $_.BaseName -eq $queryText } | Select-Object -First 1
     if ($exact) {
         return $exact
     }
 
-    $wildcard = $Files | Where-Object { $_.Name -like "*$queryText*" -or $_.FullName -like "*$queryText*" } | Select-Object -First 1
+    $wildcard = $Files | Where-Object { $_.Name.IndexOf($queryText, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1
     if ($wildcard) {
         return $wildcard
     }
 
     $contentMatch = $Files | Where-Object {
-        Select-String -LiteralPath $_.FullName -Pattern ([regex]::Escape($queryText)) -Quiet -ErrorAction SilentlyContinue
+        Select-String -Encoding UTF8 -LiteralPath $_.FullName -Pattern ([regex]::Escape($queryText)) -Quiet -ErrorAction SilentlyContinue
     } | Select-Object -First 1
     if ($contentMatch) {
         return $contentMatch
@@ -177,10 +165,13 @@ function Resolve-MemoryFile {
 if ([string]::IsNullOrWhiteSpace($MemoryDir)) {
     $MemoryDir = Get-DefaultMemoryDir
 }
+if ($MemoryDir.Contains('鏂囨。') -or $MemoryDir.Contains([char]0xfffd)) {
+    throw 'Invalid memory path encoding. Check SESSION_SYNC_MEMORY_DIR or the explicit path.'
+}
 
 $allFiles = Get-MemoryFiles -Dir $MemoryDir -MemoryScope $Scope
 $sessionFiles = @($allFiles | Where-Object { Test-SessionSyncFile $_ })
-$files = if ($AllMarkdown -or $Latest -or $List -or -not [string]::IsNullOrWhiteSpace($Session)) { $allFiles } else { $sessionFiles }
+$files = if ($AllMarkdown -or -not [string]::IsNullOrWhiteSpace($Session)) { $allFiles } else { $sessionFiles }
 
 if ($List -or (-not $Latest -and [string]::IsNullOrWhiteSpace($Session))) {
     if ($files.Count -eq 0) {

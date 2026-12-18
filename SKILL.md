@@ -26,7 +26,7 @@ When the user prefixes a request with `work:` or says company/work memory, pass 
 
 The skill has two directions:
 
-- save the current Codex session into a timestamped Markdown note
+- save the current Codex session into a scoped session Markdown note
 - list or read existing memory notes so a later session can recover context
 
 ## Save Workflow
@@ -130,11 +130,11 @@ $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { '
 The generated note should include:
 
 - session metadata: id, timestamp, cwd, source file
-- completed nodes inferred from successful tool calls and assistant updates
+- completion and decision excerpts (heuristic, verify before relying on them)
 - important decisions and durable instructions visible in the session
 - conversation transcript with user and assistant messages
 - tool calls and command outputs, truncated to keep the note readable
 
-Do not delete or overwrite older memory notes. Create a timestamped Markdown file for each save.
+Windows Python 3.10+ required. Keep legacy timestamped notes intact. Each scope uses session-<id>.md with newest messages first. MaxMessages and MaxToolCalls bound segments, not the total. MaxOutputChars limits individual tool bodies. Read older turns through the numbered .txt links in the Archive section; .session-history/session-<id>/ also holds prior Markdown versions (.snapshot) and state.json. Keep this folder with the note. No-change saves preserve timestamps. Edited notes and rewritten sources stop sync. Common secret patterns are masked before persistence, not a guarantee for arbitrary data. Do not publish raw logs.
 
 When reading memory notes, do not assume the note is complete truth. Treat it as recovered context, then verify files or current state before making changes.
